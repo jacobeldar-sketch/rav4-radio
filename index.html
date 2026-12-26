@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0b1018" />
   <title>RAV4 Radio & Telemetry v15</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
   <style>
     :root {
       --bg: #0b1018;
@@ -15,7 +16,7 @@
       --accent: #38bdf8;
       --accent-2: #22c55e;
       --danger: #ef4444;
-      --border: rgba(255, 255, 255, 0.12);
+      --border: rgba(255, 255, 255, 0.14);
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -24,8 +25,7 @@
       margin: 0;
       padding: 0;
       width: 100%;
-      height: 100dvh;
-      overflow: hidden;
+      min-height: 100dvh;
       background: var(--bg);
       color: var(--text);
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
@@ -34,7 +34,7 @@
     .app {
       display: grid;
       grid-template-rows: auto 1fr auto;
-      height: 100dvh;
+      min-height: 100dvh;
       width: 100%;
       gap: 10px;
       padding: 12px;
@@ -42,112 +42,108 @@
 
     .topbar {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 10px 14px;
+      padding: 10px 12px;
     }
 
     .now-playing {
       display: flex;
       flex-direction: column;
-      min-width: 0;
+      min-width: 180px;
+      flex: 1;
     }
 
-    .now-label {
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .now-title {
-      font-size: 18px;
-      font-weight: 700;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+    .now-label { font-size: 12px; color: var(--muted); }
+    .now-title { font-size: 20px; font-weight: 800; }
 
     .controls {
       display: flex;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 6px;
       align-items: center;
     }
 
-    button {
+    button, input, select {
       border: 1px solid var(--border);
       background: var(--panel-2);
       color: var(--text);
       border-radius: 12px;
-      padding: 10px 14px;
+      padding: 10px 12px;
       font-size: 15px;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
     }
 
-    button.primary {
-      background: var(--accent);
-      color: #06101a;
-      border-color: transparent;
-    }
+    button.primary { background: var(--accent); color: #06101a; border-color: transparent; }
+    button.active-voice { background: var(--danger); border-color: transparent; }
+    button.small { padding: 7px 10px; font-size: 13px; }
 
-    button.active-voice {
-      background: var(--danger);
-      border-color: transparent;
-    }
-
-    .view {
-      display: none;
-      height: 100%;
-      overflow: hidden;
-    }
-
-    .view.active {
-      display: block;
-    }
+    .view { display: none; }
+    .view.active { display: block; }
 
     .stations-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 10px;
-      height: 100%;
     }
 
-    .station-btn {
+    .station-card {
+      position: relative;
       display: flex;
       flex-direction: column;
-      justify-content: center;
-      align-items: flex-start;
+      justify-content: space-between;
       text-align: right;
-      padding: 12px 16px;
-      border-radius: 14px;
+      padding: 14px;
+      border-radius: 16px;
       background: var(--panel);
-      border: 1px solid var(--border);
-      gap: 4px;
+      border: 2px solid var(--station-color, var(--border));
+      min-height: 112px;
+      gap: 8px;
     }
 
-    .station-btn.playing {
-      border-color: var(--accent);
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), var(--panel-2));
+    .station-card.playing {
+      box-shadow: 0 0 0 2px #ffffff, 0 0 20px rgba(56, 189, 248, 0.35);
+      background: linear-gradient(145deg, color-mix(in srgb, var(--station-color, #38bdf8) 28%, var(--panel-2)), var(--panel));
+    }
+
+    .station-main {
+      background: transparent;
+      border: none;
+      padding: 0;
+      text-align: right;
+      width: 100%;
     }
 
     .station-name {
-      font-size: 18px;
-      font-weight: 700;
+      font-size: 24px;
+      font-weight: 900;
+      line-height: 1.15;
+      color: var(--station-color, var(--text));
     }
 
     .station-aliases {
-      font-size: 12px;
+      font-size: 13px;
       color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .station-actions {
+      display: flex;
+      gap: 6px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
     }
 
     .telemetry-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: 1fr;
       gap: 12px;
-      height: 100%;
     }
 
     .card {
@@ -158,25 +154,47 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 20px 16px;
+      gap: 6px;
+    }
+
+    .card-title { font-size: 17px; color: var(--muted); font-weight: 700; }
+    .card-value { font-size: 56px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+    .card-sub { font-size: 16px; color: var(--accent); font-weight: 700; }
+
+    .bass-box {
+      margin-top: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
       gap: 8px;
     }
 
-    .card-title {
-      font-size: 15px;
-      color: var(--muted);
+    .editor-panel {
+      margin-top: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
     }
 
-    .card-value {
-      font-size: clamp(36px, 8vw, 72px);
-      font-weight: 800;
-      line-height: 1;
-      font-variant-numeric: tabular-nums;
+    .editor-panel.open { display: flex; }
+
+    .editor-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 8px;
+      align-items: center;
     }
 
-    .card-sub {
-      font-size: 14px;
-      color: var(--accent);
+    @media (max-width: 520px) {
+      .editor-row { grid-template-columns: 1fr; }
     }
 
     .tabs {
@@ -185,23 +203,14 @@
       gap: 10px;
     }
 
-    .tab-btn {
-      padding: 14px;
-      font-size: 17px;
-      border-radius: 14px;
-    }
-
-    .tab-btn.active {
-      background: var(--accent-2);
-      color: #06150b;
-      border-color: transparent;
-    }
+    .tab-btn { padding: 14px; font-size: 18px; }
+    .tab-btn.active { background: var(--accent-2); color: #06150b; border-color: transparent; }
 
     .status-bar {
-      font-size: 12px;
+      font-size: 13px;
       color: var(--muted);
       text-align: center;
-      margin-top: 4px;
+      margin-top: 6px;
     }
   </style>
 </head>
@@ -215,11 +224,37 @@
       <div class="controls">
         <button id="togglePlayBtn" class="primary">נגן / עצור</button>
         <button id="voiceBtn">קול</button>
+        <button id="toggleEditorBtn">עריכת תחנות</button>
+        <button id="externalBtn" class="small">פתח חיצוני</button>
       </div>
     </header>
 
     <main id="radioView" class="view active">
       <div id="stationsGrid" class="stations-grid"></div>
+
+      <div class="bass-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>הקטנת בסים מקומית (דפדפן)</strong>
+          <span id="bassLabel">0 dB</span>
+        </div>
+        <input id="bassSlider" type="range" min="-18" max="0" step="2" value="0" />
+        <div class="status-bar" id="bassNote" style="text-align:right;margin:0;">
+          אם התחנה חוסמת עיבוד אודיו מקומי (CORS), השידור ימשיך ללא סינון.
+        </div>
+      </div>
+
+      <div id="editorPanel" class="editor-panel">
+        <strong>הוספת תחנה חדשה</strong>
+        <div class="editor-row">
+          <input id="newName" type="text" placeholder="שם תחנה (למשל: רדיו תל אביב)" />
+          <input id="newUrl" type="url" placeholder="כתובת שידור (m3u8 / mp3)" />
+          <input id="newColor" type="color" value="#38bdf8" title="צבע כפתור" />
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="addStationBtn" class="primary">הוסף תחנה</button>
+          <button id="resetStationsBtn">איפוס לברירת מחדל</button>
+        </div>
+      </div>
     </main>
 
     <section id="telemetryView" class="view">
@@ -247,54 +282,151 @@
         <button id="tabRadio" class="tab-btn active">רדיו</button>
         <button id="tabTelemetry" class="tab-btn">טלמטריה</button>
       </div>
-      <div class="status-bar" id="voiceFeedback">פקודות קוליות: אמור שם תחנה, "טלמטריה", "רדיו" או "עצור"</div>
+      <div class="status-bar" id="voiceFeedback">פקודות קוליות: שם תחנה, "טלמטריה", "רדיו" או "עצור"</div>
     </footer>
   </div>
 
-  <audio id="audioPlayer" playsinline></audio>
+  <audio id="audioPlayer" playsinline crossorigin="anonymous"></audio>
 
   <script>
-    const STATIONS = [
-      { id: 'kan88', name: 'כאן 88', aliases: ['88', 'שמונים ושמונה', 'כאן 88'], url: 'https://kan88.kan.org.il/hls/live/2024680/2024680/master.m3u8' },
-      { id: 'glglz', name: 'גלגלצ', aliases: ['גלגלצ', 'גלגלץ', 'גלי צהל'], url: 'https://glzwizzlv.cast.addradio.be/glzwizzlv/ nature/mp3/icecast.audio' },
-      { id: 'glz', name: 'גלי צה״ל', aliases: ['גלי צהל', 'גלי צה״ל', 'צבאי'], url: 'https://glzwizzlv.cast.addradio.be/glzwizzlv/glz/mp3/icecast.audio' },
-      { id: 'kanBet', name: 'כאן ב׳', aliases: ['כאן ב', 'רשת ב', 'חדשות'], url: 'https://kanbet.kan.org.il/hls/live/2024681/2024681/master.m3u8' },
-      { id: 'kanGimel', name: 'כאן גימל', aliases: ['כאן ג', 'גימל', 'עברית'], url: 'https://kangimmel.kan.org.il/hls/live/2024682/2024682/master.m3u8' },
-      { id: 'radioHaifa', name: 'רדיו חיפה', aliases: ['חיפה', 'רדיו חיפה', '107.5'], url: 'https://1075.livecdn.biz/radiohaifa' },
-      { id: 'eco99', name: 'אקו 99', aliases: ['אקו', '99', 'אקו 99'], url: 'https://eco99fm.livecdn.biz/eco99fm' },
-      { id: 'fm103', name: 'רדיו 103FM', aliases: ['103', 'מאה ושלוש', 'ללא הפסקה'], url: 'https://103fm.livecdn.biz/103fm' },
-      { id: 'kanMoreshet', name: 'כאן מורשת', aliases: ['מורשת', 'כאן מורשת'], url: 'https://kanmoreshet.kan.org.il/hls/live/2024683/2024683/master.m3u8' },
-      { id: 'kanReqa', name: 'כאן רק״ע', aliases: ['רקע', 'כאן רקע'], url: 'https://kanreka.kan.org.il/hls/live/2024684/2024684/master.m3u8' }
+    const STORAGE_KEY = 'rav4_v15_stations_v1';
+
+    const DEFAULT_STATIONS = [
+      { id: 'glz', name: 'גלי צה״ל', color: '#f59e0b', aliases: ['גלי צהל', 'צבאי'], url: 'https://glzwizzlv.cast.addradio.be/glzwizzlv/glz/mp3/icecast.audio' },
+      { id: 'glglz', name: 'גלגלצ', color: '#22c55e', aliases: ['גלגלצ', 'גלגלץ'], url: 'https://glzwizzlv.cast.addradio.be/glzwizzlv/galgalatz/mp3/icecast.audio' },
+      { id: 'kan88', name: 'כאן 88', color: '#38bdf8', aliases: ['88', 'שמונים ושמונה'], url: 'https://kan88.kan.org.il/hls/live/2024680/2024680/master.m3u8' },
+      { id: 'radioHaifa', name: 'רדיו חיפה', color: '#ec4899', aliases: ['חיפה', '107.5'], url: 'https://1075.livecdn.biz/radiohaifa' },
+      { id: 'kanBet', name: 'כאן ב׳', color: '#a855f7', aliases: ['כאן ב', 'חדשות'], url: 'https://kanbet.kan.org.il/hls/live/2024681/2024681/master.m3u8' },
+      { id: 'kanGimel', name: 'כאן גימל', color: '#eab308', aliases: ['גימל', 'עברית'], url: 'https://kangimmel.kan.org.il/hls/live/2024682/2024682/master.m3u8' },
+      { id: 'eco99', name: 'אקו 99', color: '#14b8a6', aliases: ['אקו', '99'], url: 'https://eco99fm.livecdn.biz/eco99fm' },
+      { id: 'fm103', name: 'רדיו 103FM', color: '#f97316', aliases: ['103', 'ללא הפסקה'], url: 'https://103fm.livecdn.biz/103fm' },
+      { id: 'kanMoreshet', name: 'כאן מורשת', color: '#84cc16', aliases: ['מורשת'], url: 'https://kanmoreshet.kan.org.il/hls/live/2024683/2024683/master.m3u8' },
+      { id: 'kanReqa', name: 'כאן רק״ע', color: '#60a5fa', aliases: ['רקע'], url: 'https://kanreka.kan.org.il/hls/live/2024684/2024684/master.m3u8' }
     ];
+
+    function loadStations() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATIONS);
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) && parsed.length ? parsed : structuredClone(DEFAULT_STATIONS);
+      } catch {
+        return structuredClone(DEFAULT_STATIONS);
+      }
+    }
+
+    let stations = loadStations();
+    let currentStation = null;
+    let hlsInstance = null;
 
     const audio = document.getElementById('audioPlayer');
     const stationsGrid = document.getElementById('stationsGrid');
     const currentStationTitle = document.getElementById('currentStationTitle');
     const streamStatus = document.getElementById('streamStatus');
-    const togglePlayBtn = document.getElementById('togglePlayBtn');
-    const voiceBtn = document.getElementById('voiceBtn');
-    const voiceFeedback = document.getElementById('voiceFeedback');
+    const bassSlider = document.getElementById('bassSlider');
+    const bassLabel = document.getElementById('bassLabel');
+    const bassNote = document.getElementById('bassNote');
 
-    let currentStation = null;
+    let audioCtx = null;
+    let bassFilter = null;
+    let eqConnected = false;
+
+    function setupBassFilter() {
+      if (eqConnected) return;
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        audioCtx = new Ctx();
+        const source = audioCtx.createMediaElementSource(audio);
+        bassFilter = audioCtx.createBiquadFilter();
+        bassFilter.type = 'lowshelf';
+        bassFilter.frequency.value = 180;
+        bassFilter.gain.value = Number(bassSlider.value);
+        source.connect(bassFilter);
+        bassFilter.connect(audioCtx.destination);
+        eqConnected = true;
+      } catch {
+        bassNote.textContent = 'הדפדפן חסם עיבוד בסים מקומי לזרם זה.';
+      }
+    }
+
+    bassSlider.addEventListener('input', () => {
+      const val = Number(bassSlider.value);
+      bassLabel.textContent = `${val} dB`;
+      if (bassFilter) bassFilter.gain.value = val;
+    });
+
+    function saveStations() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(stations));
+    }
+
+    function moveStation(index, delta) {
+      const target = index + delta;
+      if (target < 0 || target >= stations.length) return;
+      const [item] = stations.splice(index, 1);
+      stations.splice(target, 0, item);
+      saveStations();
+      renderStations();
+    }
+
+    function removeStation(index) {
+      stations.splice(index, 1);
+      saveStations();
+      renderStations();
+    }
 
     function renderStations() {
       stationsGrid.innerHTML = '';
-      STATIONS.forEach((st) => {
-        const btn = document.createElement('button');
-        btn.className = 'station-btn';
-        btn.dataset.id = st.id;
-        btn.innerHTML = `
-          <span class="station-name">${st.name}</span>
-          <span class="station-aliases">קול: ${st.aliases.slice(0, 2).join(' / ')}</span>
-        `;
-        btn.addEventListener('click', () => playStation(st));
-        stationsGrid.appendChild(btn);
-      });
-    }
+      stations.forEach((st, idx) => {
+        const card = document.createElement('div');
+        card.className = 'station-card' + (currentStation && currentStation.id === st.id ? ' playing' : '');
+        card.style.setProperty('--station-color', st.color || '#38bdf8');
 
-    function updateActiveButton() {
-      document.querySelectorAll('.station-btn').forEach((btn) => {
-        btn.classList.toggle('playing', currentStation && btn.dataset.id === currentStation.id);
+        const mainBtn = document.createElement('button');
+        mainBtn.className = 'station-main';
+        mainBtn.innerHTML = `
+          <div class="station-name">${st.name}</div>
+          <div class="station-aliases">${(st.aliases || []).slice(0, 2).join(' / ') || 'תחנה מותאמת'}</div>
+        `;
+        mainBtn.addEventListener('click', () => playStation(st));
+
+        const actions = document.createElement('div');
+        actions.className = 'station-actions';
+
+        const upBtn = document.createElement('button');
+        upBtn.className = 'small';
+        upBtn.textContent = '▲';
+        upBtn.title = 'העבר למעלה';
+        upBtn.disabled = idx === 0;
+        upBtn.addEventListener('click', (e) => { e.stopPropagation(); moveStation(idx, -1); });
+
+        const downBtn = document.createElement('button');
+        downBtn.className = 'small';
+        downBtn.textContent = '▼';
+        downBtn.title = 'העבר למטה';
+        downBtn.disabled = idx === stations.length - 1;
+        downBtn.addEventListener('click', (e) => { e.stopPropagation(); moveStation(idx, 1); });
+
+        const colorInput = document.createElement('input');
+        colorInput.type = 'color';
+        colorInput.value = st.color || '#38bdf8';
+        colorInput.style.width = '38px';
+        colorInput.style.height = '32px';
+        colorInput.style.padding = '2px';
+        colorInput.addEventListener('input', (e) => {
+          st.color = e.target.value;
+          saveStations();
+          renderStations();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'small';
+        delBtn.textContent = 'מחק';
+        delBtn.addEventListener('click', (e) => { e.stopPropagation(); removeStation(idx); });
+
+        actions.append(upBtn, downBtn, colorInput, delBtn);
+        card.append(mainBtn, actions);
+        stationsGrid.appendChild(card);
       });
     }
 
@@ -302,24 +434,55 @@
       currentStation = station;
       currentStationTitle.textContent = station.name;
       streamStatus.textContent = 'מתחבר לשידור...';
-      updateActiveButton();
+      renderStations();
 
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+
+      const isHls = station.url.includes('.m3u8');
       try {
-        audio.src = station.url;
-        await audio.play();
-        streamStatus.textContent = 'משדר כעת';
-      } catch (err) {
-        streamStatus.textContent = 'שגיאת ניגון או חסימת דפדפן';
+        if (isHls && window.Hls && window.Hls.isSupported()) {
+          hlsInstance = new window.Hls();
+          hlsInstance.loadSource(station.url);
+          hlsInstance.attachMedia(audio);
+          hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, async () => {
+            setupBassFilter();
+            if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+            await audio.play();
+            streamStatus.textContent = 'משדר כעת';
+          });
+          hlsInstance.on(window.Hls.Events.ERROR, (_, data) => {
+            if (data.fatal) {
+              streamStatus.textContent = 'חסימת דפדפן/זרם — נסה "פתח חיצוני"';
+            }
+          });
+        } else {
+          audio.src = station.url;
+          setupBassFilter();
+          if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+          await audio.play();
+          streamStatus.textContent = 'משדר כעת';
+        }
+      } catch {
+        streamStatus.textContent = 'חסימת דפדפן — נסה "פתח חיצוני"';
       }
     }
 
-    togglePlayBtn.addEventListener('click', async () => {
-      if (!currentStation) {
-        playStation(STATIONS[0]);
+    document.getElementById('externalBtn').addEventListener('click', () => {
+      if (!currentStation?.url) return;
+      window.open(currentStation.url, '_blank', 'noopener,noreferrer');
+    });
+
+    document.getElementById('togglePlayBtn').addEventListener('click', async () => {
+      if (!currentStation && stations.length) {
+        playStation(stations[0]);
         return;
       }
       if (audio.paused) {
         try {
+          if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
           await audio.play();
           streamStatus.textContent = 'משדר כעת';
         } catch {
@@ -329,6 +492,28 @@
         audio.pause();
         streamStatus.textContent = 'מושהה';
       }
+    });
+
+    document.getElementById('toggleEditorBtn').addEventListener('click', () => {
+      document.getElementById('editorPanel').classList.toggle('open');
+    });
+
+    document.getElementById('addStationBtn').addEventListener('click', () => {
+      const name = document.getElementById('newName').value.trim();
+      const url = document.getElementById('newUrl').value.trim();
+      const color = document.getElementById('newColor').value;
+      if (!name || !url) return;
+      stations.push({ id: 'st_' + Date.now(), name, url, color, aliases: [name] });
+      saveStations();
+      renderStations();
+      document.getElementById('newName').value = '';
+      document.getElementById('newUrl').value = '';
+    });
+
+    document.getElementById('resetStationsBtn').addEventListener('click', () => {
+      stations = structuredClone(DEFAULT_STATIONS);
+      saveStations();
+      renderStations();
     });
 
     function switchTab(tab) {
@@ -361,26 +546,24 @@
           const speedKmh = pos.coords.speed != null ? Math.round(pos.coords.speed * 3.6) : 0;
           document.getElementById('speedValue').textContent = speedKmh;
           document.getElementById('gpsStatus').textContent = 'GPS פעיל';
-
           if (pos.coords.heading != null && !Number.isNaN(pos.coords.heading)) {
             const deg = Math.round(pos.coords.heading);
             document.getElementById('headingText').textContent = degToCardinal(deg);
             document.getElementById('headingDeg').textContent = `${deg}°`;
           }
         },
-        () => {
-          document.getElementById('gpsStatus').textContent = 'אין הרשאת GPS';
-        },
+        () => { document.getElementById('gpsStatus').textContent = 'אין הרשאת GPS'; },
         { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
       );
     }
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const voiceBtn = document.getElementById('voiceBtn');
+    const voiceFeedback = document.getElementById('voiceFeedback');
+
     if (SpeechRecognition) {
       const recognition = new SpeechRecognition();
       recognition.lang = 'he-IL';
-      recognition.interimResults = false;
-
       voiceBtn.addEventListener('click', () => {
         try {
           voiceBtn.classList.add('active-voice');
@@ -390,34 +573,17 @@
           voiceBtn.classList.remove('active-voice');
         }
       });
-
       recognition.onresult = (event) => {
         const transcript = event.results[0][0].transcript.trim();
         voiceFeedback.textContent = `זוהה: "${transcript}"`;
-
-        if (transcript.includes('טלמטריה')) {
-          switchTab('telemetry');
-          return;
-        }
-        if (transcript.includes('רדיו')) {
-          switchTab('radio');
-          return;
-        }
-        if (transcript.includes('עצור') || transcript.includes('שתק')) {
-          audio.pause();
-          streamStatus.textContent = 'מושהה';
-          return;
-        }
-
-        const matched = STATIONS.find((st) =>
-          st.aliases.some((alias) => transcript.includes(alias))
+        if (transcript.includes('טלמטריה')) return switchTab('telemetry');
+        if (transcript.includes('רדיו')) return switchTab('radio');
+        if (transcript.includes('עצור')) { audio.pause(); streamStatus.textContent = 'מושהה'; return; }
+        const matched = stations.find((st) =>
+          st.name.includes(transcript) || (st.aliases || []).some((a) => transcript.includes(a))
         );
-        if (matched) {
-          switchTab('radio');
-          playStation(matched);
-        }
+        if (matched) { switchTab('radio'); playStation(matched); }
       };
-
       recognition.onend = () => voiceBtn.classList.remove('active-voice');
       recognition.onerror = () => {
         voiceBtn.classList.remove('active-voice');
@@ -425,7 +591,6 @@
       };
     } else {
       voiceBtn.disabled = true;
-      voiceFeedback.textContent = 'הדפדפן אינו תומך בזיהוי קולי';
     }
 
     renderStations();
